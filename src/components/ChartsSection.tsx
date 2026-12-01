@@ -212,19 +212,19 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ readings, settings
                     <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.0} />
                   </linearGradient>
                   <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0284c7" stopOpacity={0.15} />
-                    <stop offset="95%" stopColor="#0284c7" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="var(--color-sky-600)" stopOpacity={0.15} />
+                    <stop offset="95%" stopColor="var(--color-sky-600)" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="date" stroke="#94a3b8" tick={{ fontSize: 11 }} tickLine={false} axisLine={{ stroke: '#e2e8f0' }} />
-                <YAxis stroke="#94a3b8" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-100)" vertical={false} />
+                <XAxis dataKey="date" stroke="var(--color-slate-400)" tick={{ fontSize: 11 }} tickLine={false} axisLine={{ stroke: 'var(--color-slate-200)' }} />
+                <YAxis stroke="var(--color-slate-400)" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                 <Tooltip content={<CustomTooltip />} />
                 <Area
                   type="monotone"
                   dataKey="electricity"
                   name="ไฟฟ้า (kWh)"
-                  stroke="#d97706"
+                  stroke="var(--color-amber-600)"
                   strokeWidth={2}
                   fillOpacity={1}
                   fill="url(#elecGrad)"
@@ -233,7 +233,7 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ readings, settings
                   type="monotone"
                   dataKey="water"
                   name="น้ำประปา (m³)"
-                  stroke="#0284c7"
+                  stroke="var(--color-sky-600)"
                   strokeWidth={1.75}
                   fillOpacity={1}
                   fill="url(#waterGrad)"
@@ -244,13 +244,13 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ readings, settings
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={cycleComparisonData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-              <XAxis dataKey="month" stroke="#94a3b8" tick={{ fontSize: 11 }} tickLine={false} axisLine={{ stroke: '#e2e8f0' }} />
-              <YAxis stroke="#94a3b8" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-100)" vertical={false} />
+              <XAxis dataKey="month" stroke="var(--color-slate-400)" tick={{ fontSize: 11 }} tickLine={false} axisLine={{ stroke: 'var(--color-slate-200)' }} />
+              <YAxis stroke="var(--color-slate-400)" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#ffffff',
-                  borderColor: '#e2e8f0',
+                  backgroundColor: 'var(--color-white)',
+                  borderColor: 'var(--color-slate-200)',
                   borderRadius: '12px',
                   boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
                   fontSize: '12px',
@@ -258,7 +258,7 @@ export const ChartsSection: React.FC<ChartsSectionProps> = ({ readings, settings
               />
               <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
               <Bar dataKey="costElec" name="ค่าไฟ (฿)" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="costWater" name="ค่าน้ำ (฿)" fill="#0284c7" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="costWater" name="ค่าน้ำ (฿)" fill="var(--color-sky-600)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}

@@ -61,9 +61,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           <button
             onClick={() => onOpenRecordModal('electricity')}
             aria-label="จดมิเตอร์ใหม่"
-            className="w-13 h-13 rounded-full bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center shadow-lg shadow-slate-900/25 active:scale-95 transition-all ring-4 ring-white cursor-pointer group"
+            className="w-13 h-13 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-amber-400 dark:hover:bg-amber-300 text-white flex items-center justify-center shadow-lg shadow-slate-900/25 dark:shadow-amber-500/20 active:scale-95 transition-all ring-4 ring-white cursor-pointer group"
           >
-            <Plus className="w-6 h-6 text-amber-400 group-hover:rotate-90 transition-transform duration-200" />
+            <Plus className="w-6 h-6 text-amber-400 dark:text-slate-50 group-hover:rotate-90 transition-transform duration-200" />
           </button>
           <span className="text-[10px] font-bold text-slate-800 mt-1">จดบิล</span>
         </div>
