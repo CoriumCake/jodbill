@@ -93,6 +93,7 @@ export interface UserSettings {
   budgetElectricity: number;        // e.g., 1800 THB
   budgetWater: number;              // e.g., 250 THB
   rateConfig: RateConfig;
+  /** @deprecated Unused: Gemini runs only via the server route /api/ocr. Kept so legacy saved keys are never synced to a room. */
   geminiApiKey?: string;
   preferredOcrProvider: OCRProvider;
   soundEnabled: boolean;

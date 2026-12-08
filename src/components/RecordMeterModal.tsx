@@ -15,7 +15,6 @@ import confetti from 'canvas-confetti';
 import type { MeterType, MeterReading, UserSettings, OCRProvider } from '../types';
 import { 
   performGeminiVisionOCR, 
-  getGeminiApiKey,
   extractPhotoDate, 
   preloadOCRWorker,
   scanLiveCameraFrame
@@ -250,10 +249,8 @@ export const RecordMeterModal: React.FC<RecordMeterModalProps> = ({
     setOcrResultMessage(null);
 
     try {
-      const geminiKey = getGeminiApiKey(settings.geminiApiKey);
       const result = await performGeminiVisionOCR(
         dataUrl,
-        geminiKey || undefined,
         (p, s) => {
           setOcrProgress(p);
           setOcrStatusText(s);
