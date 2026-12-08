@@ -9,7 +9,7 @@ export interface AuthUser {
   displayName: string | null;
   email: string | null;
   photoURL: string | null;
-  provider: 'google' | 'email' | 'mock' | 'demo';
+  provider: 'google' | 'email';
 }
 
 export interface MeterReading {
