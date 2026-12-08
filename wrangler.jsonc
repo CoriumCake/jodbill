@@ -5,6 +5,10 @@
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
 
+  // Served at jodbill.catcodehq.com (Cloudflare creates the DNS record and certificate).
+  "routes": [{ "pattern": "jodbill.catcodehq.com", "custom_domain": true }],
+  "workers_dev": true,
+
   // The Vite build is served as static assets. Unknown paths fall back to
   // index.html (single-page app); only /api/* runs the Worker.
   "assets": {
