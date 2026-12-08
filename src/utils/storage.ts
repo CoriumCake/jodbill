@@ -219,6 +219,8 @@ export function loadSettings(): UserSettings {
       return DEFAULT_SETTINGS;
     }
     const parsed = JSON.parse(raw);
+    // Drop any Gemini key saved by older versions; Gemini now runs only via /api/ocr
+    delete parsed.geminiApiKey;
     return { ...DEFAULT_SETTINGS, ...parsed };
   } catch (e) {
     console.error('Failed to load settings:', e);

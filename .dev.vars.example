@@ -1,0 +1,3 @@
+# Local secrets for the Worker (copy to .dev.vars, never commit .dev.vars)
+# ถ้าไม่ตั้ง แอปจะใช้ OCR ในเครื่อง (Tesseract.js) แทน
+GEMINI_API_KEY=

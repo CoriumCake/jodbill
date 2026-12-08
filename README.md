@@ -17,7 +17,7 @@
 - **อัปโหลดรูปภาพ / ลากวาง:** รองรับรูปถ่ายจากมือถือทุกรุ่น
 - **การประมวลผล 2 ระดับ:**
   - **Client-Side OCR (Tesseract.js):** ทำงานในเครื่องได้ 100% ออฟไลน์ มีระบบปรับ Contrast ภาพให้อัตโนมัติ
-  - **Google Gemini Multimodal AI Vision:** รองรับใส่ API Key เสริม เพื่ออ่านมิเตอร์ล้อหมุนเก่า มัว หรือมิเตอร์น้ำหน้าปัดซับซ้อนได้อย่างแม่นยำ 99%
+  - **Google Gemini Multimodal AI Vision:** อ่านมิเตอร์ล้อหมุนเก่า มัว หรือมิเตอร์น้ำหน้าปัดซับซ้อนได้แม่นยำขึ้น ทำงานผ่านเซิร์ฟเวอร์ (`/api/ocr`) เท่านั้น ผู้ใช้ไม่ต้องใส่ API Key ในแอป และต้องเข้าสู่ระบบก่อนจึงจะใช้ได้ (โหมด Guest จะใช้ OCR ในเครื่องแทน)
 - **ปุ่มปรับค่ารวดเร็ว (Quick Stepper):** `+0.1`, `+1.0`, `+5.0`, `+10.0` พร้อมคำนวณส่วนต่างหน่วยและค่าใช้จ่ายที่เพิ่มขึ้นทันทีก่อนกดยืนยัน
 
 ### 3. ❄️ Dorm Energy Simulator (เครื่องคำนวณจำลองค่าไฟแอร์และเครื่องใช้ไฟฟ้า)
@@ -43,15 +43,38 @@
 
 ## 🚀 วิธีการติดตั้งและรันใช้งาน (Getting Started)
 
+แอปโฮสต์บน **Cloudflare Workers**: ไฟล์หน้าเว็บจาก Vite เป็น static assets และ `/api/ocr` เป็น Worker (`worker/index.ts`) ส่วนฐานข้อมูลและการล็อกอินใช้ Supabase
+
 ```bash
 # ติดตั้ง dependencies
 npm install
 
-# รันเซิร์ฟเวอร์ Development (พอร์ต 5173)
+# รันเซิร์ฟเวอร์ Development (พอร์ต 5173) หน้าเว็บและ /api/ocr ทำงานใน workerd เหมือนตอน deploy
 npm run dev
 
-# บิลด์สำหรับ Production
-npm run build
+# บิลด์ แล้วรันผลลัพธ์ใน workerd
+npm run preview
+
+# Deploy ขึ้น Cloudflare (ครั้งแรกให้รัน npx wrangler login ก่อน)
+npm run deploy
 ```
 
 เปิดเว็บเบราว์เซอร์ไปที่: `http://localhost:5173/`
+
+### 🔐 ตัวแปร Environment
+
+| ตัวแปร | ตั้งที่ | คำอธิบาย |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | `.env` (หน้าเว็บ) | ค่าสาธารณะของ Supabase ถูกฝังในไฟล์ JS ของหน้าเว็บ ถ้าไม่ตั้งจะใช้ค่าของโปรเจกต์หลัก |
+| `GEMINI_API_KEY` | secret ของ Worker | คีย์ Google Gemini ตั้งด้วย `npx wrangler secret put GEMINI_API_KEY` (ตอนพัฒนาใส่ใน `.dev.vars`) **ห้ามตั้งชื่อขึ้นต้นด้วย `VITE_`** เพราะตัวแปร `VITE_*` ทุกตัวจะถูกฝังลงในไฟล์ JS ที่ใครก็เปิดดูได้ |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | `wrangler.jsonc` (`vars`) | ใช้ตรวจ session ของผู้ใช้ก่อนเรียก Gemini เป็นค่าสาธารณะ |
+| `ALLOWED_ORIGINS` | `wrangler.jsonc` (`vars`) | (ไม่บังคับ) โดเมนอื่นที่อนุญาตให้เรียก `/api/ocr` คั่นด้วยจุลภาค โดเมนเดียวกับแอปได้รับอนุญาตเสมอ |
+
+ผู้ใช้หนึ่งคนเรียก Gemini ได้สูงสุด 5 ครั้งต่อนาที (Rate Limiting binding `OCR_LIMITER` ใน `wrangler.jsonc`) ผู้ที่ไม่ได้ล็อกอินจะใช้ OCR ในเครื่อง (Tesseract.js)
+
+**หลังย้ายโดเมน:** เพิ่ม URL ใหม่ของแอปใน Supabase Dashboard > Authentication > URL Configuration (Site URL และ Redirect URLs) ไม่อย่างนั้นการล็อกอินด้วย Google จะเด้งกลับไปโดเมนเดิม
+
+### 🗄️ ฐานข้อมูล Supabase
+
+- **โปรเจกต์ใหม่:** รัน `supabase/schema.sql` ใน Supabase Dashboard > SQL Editor ไฟล์นี้สร้างตารางพร้อม Row Level Security แบบจำกัดสิทธิ์ตามห้อง (owner / admin) ครบแล้ว ไม่ต้องรัน migration ซ้ำ
+- **โปรเจกต์เดิมที่สร้างจาก schema เก่า:** รัน `supabase/migrations/20261016000000_room_access_control.sql` เพื่อแทนที่ policy แบบเปิดเดิม

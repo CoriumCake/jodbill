@@ -2,6 +2,7 @@ import { createWorker } from 'tesseract.js';
 import type { Worker } from 'tesseract.js';
 import ExifReader from 'exifreader';
 import type { MeterType } from '../types';
+import { supabase } from './supabase';
 
 export interface OCRResult {
   reading: number;
@@ -415,167 +416,79 @@ export async function compressImageForAPI(
   });
 }
 
-export function getGeminiApiKey(customKey?: string): string | null {
-  return (
-    (import.meta.env as any).GEMINI_API_KEY?.trim() ||
-    import.meta.env.VITE_GEMINI_API_KEY?.trim() ||
-    customKey?.trim() ||
-    null
-  );
+// Supabase access token of the signed-in user, or null for guests / offline mode
+async function getAccessToken(): Promise<string | null> {
+  if (!supabase) return null;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
 }
 
+/**
+ * Gemini Vision OCR via the server route /api/ocr (the Gemini key stays on the server).
+ * Requires a signed-in Supabase session; guests and any failure fall back to on-device Tesseract OCR.
+ */
 export async function performGeminiVisionOCR(
   imageDataUrl: string,
-  apiKey?: string,
   onProgress?: (progress: number, status: string) => void,
   previousReading?: number
 ): Promise<OCRResult> {
+  const fallbackToLocal = async (prefix: string): Promise<OCRResult> => {
+    if (onProgress) onProgress(40, 'สลับไปใช้ OCR ในเครื่องแทน...');
+    const localResult = await performLocalOCR(imageDataUrl, onProgress, previousReading);
+    localResult.message = `${prefix} ${localResult.message || ''}`.trim();
+    return localResult;
+  };
+
+  const accessToken = await getAccessToken();
+  if (!accessToken) {
+    return fallbackToLocal('(OCR ในเครื่อง - เข้าสู่ระบบเพื่อใช้ Gemini AI)');
+  }
+
   try {
     if (onProgress) onProgress(20, 'กำลังปรับแต่งรูปภาพ...');
     const compressedImage = await compressImageForAPI(imageDataUrl);
 
-    // 1. Try secure Backend API route (/api/ocr) - keeps API key hidden on server
     if (onProgress) onProgress(45, 'กำลังส่งภาพให้ Gemini AI วิเคราะห์...');
-    try {
-      const apiResponse = await fetch('/api/ocr', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageDataUrl: compressedImage,
-          previousReading,
-        }),
-      });
+    const apiResponse = await fetch('/api/ocr', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        imageDataUrl: compressedImage,
+        previousReading,
+      }),
+    });
 
-      if (apiResponse.ok) {
-        const data = await apiResponse.json();
-        if (onProgress) onProgress(100, 'Gemini AI อ่านเลขมิเตอร์เสร็จสมบูรณ์!');
-        return {
-          reading: typeof data.reading === 'number' ? data.reading : parseFloat(data.reading) || 0,
-          confidence: data.confidence || 95,
-          rawText: data.rawText || '',
-          provider: 'gemini',
-          meterTypeHint: data.meterTypeHint || 'electricity',
-          message: data.message || `Gemini AI ตรวจพบมิเตอร์: ${data.reading}`,
-        };
-      } else {
-        const errorData = await apiResponse.json().catch(() => ({}));
-        console.warn('Backend /api/ocr responded with error:', errorData);
+    if (!apiResponse.ok) {
+      const errorData = await apiResponse.json().catch(() => ({}));
+      console.warn('Backend /api/ocr responded with error:', apiResponse.status, errorData);
+      if (apiResponse.status === 401) {
+        return fallbackToLocal('(OCR ในเครื่อง - เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่เพื่อใช้ Gemini AI)');
       }
-    } catch (apiErr) {
-      console.warn('Could not reach backend /api/ocr endpoint:', apiErr);
+      if (apiResponse.status === 429) {
+        return fallbackToLocal('(OCR ในเครื่อง - ใช้ Gemini AI ครบโควตาชั่วคราว ลองใหม่ภายหลัง)');
+      }
+      throw new Error(`/api/ocr error ${apiResponse.status}`);
     }
 
-    // 2. Fallback to client-side direct Gemini call if custom key or VITE_GEMINI_API_KEY is available
-    const effectiveKey = apiKey?.trim() || getGeminiApiKey();
-    if (effectiveKey && effectiveKey.trim().length > 10) {
-      if (onProgress) onProgress(60, 'กำลังเชื่อมต่อ Gemini AI Direct...');
-
-      const mimeMatch = compressedImage.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
-      if (!mimeMatch) {
-        throw new Error('รูปแบบภาพไม่ถูกต้อง');
-      }
-      const mimeType = mimeMatch[1];
-      const base64Data = mimeMatch[2];
-
-      const prevHint = previousReading ? `Previous recorded reading was approx: ${previousReading}` : '';
-      const prompt = `You are an expert utility meter reader for Thai dorm electricity and water meters.
-Analyze this utility meter photo.
-${prevHint}
-
-Instructions:
-1. Identify if this is an electricity meter (มิเตอร์ไฟ) or water meter (มิเตอร์น้ำ).
-2. Read the cumulative number shown in the main rolling dials / mechanical counter window.
-3. For electricity meters (e.g., Mitsubishi MF-33E, Holley, Chang), read all counter digits. Ignore 220V, 50Hz, 5(15)A, model names, and serial numbers.
-4. For water meters (e.g., Asahi, Sanwa), read the main counter digits in m³.
-5. Return strictly a valid JSON object with this exact structure:
-{
-  "meter_type": "electricity" | "water",
-  "reading": number,
-  "confidence": number,
-  "digits_detail": string,
-  "notes": string
-}`;
-
-      let response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${effectiveKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  {
-                    inline_data: {
-                      mime_type: mimeType,
-                      data: base64Data,
-                    },
-                  },
-                ],
-              },
-            ],
-            generationConfig: {
-              temperature: 0.1,
-              response_mime_type: 'application/json',
-            },
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${effectiveKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: prompt },
-                    {
-                      inline_data: {
-                        mime_type: mimeType,
-                        data: base64Data,
-                      },
-                    },
-                  ],
-                },
-              ],
-              generationConfig: {
-                temperature: 0.1,
-                response_mime_type: 'application/json',
-              },
-            }),
-          }
-        );
-      }
-
-      if (response.ok) {
-        const data = await response.json();
-        const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const parsedData = JSON.parse(candidateText);
-
-        if (onProgress) onProgress(100, 'Gemini AI อ่านเลขมิเตอร์เสร็จสมบูรณ์!');
-
-        return {
-          reading: typeof parsedData.reading === 'number' ? parsedData.reading : parseFloat(parsedData.reading) || 0,
-          confidence: parsedData.confidence || 95,
-          rawText: candidateText,
-          provider: 'gemini',
-          meterTypeHint: parsedData.meter_type === 'water' ? 'water' : 'electricity',
-          message: `Gemini AI ตรวจพบมิเตอร์${parsedData.meter_type === 'water' ? 'น้ำ' : 'ไฟ'}: ${parsedData.reading} (${parsedData.digits_detail || ''})`,
-        };
-      }
-    }
-
-    throw new Error('ไม่สามารถเชื่อมต่อ Gemini API (หรือยังไม่ได้ตั้งค่า GEMINI_API_KEY)');
-  } catch (error: any) {
+    const data = await apiResponse.json();
+    if (onProgress) onProgress(100, 'Gemini AI อ่านเลขมิเตอร์เสร็จสมบูรณ์!');
+    return {
+      reading: typeof data.reading === 'number' ? data.reading : parseFloat(data.reading) || 0,
+      confidence: data.confidence || 95,
+      rawText: data.rawText || '',
+      provider: 'gemini',
+      meterTypeHint: data.meterTypeHint || 'electricity',
+      message: data.message || `Gemini AI ตรวจพบมิเตอร์: ${data.reading}`,
+    };
+  } catch (error) {
     console.warn('Gemini OCR failed, falling back to local Tesseract:', error);
-    if (onProgress) onProgress(40, 'สลับไปใช้ OCR ในเครื่องแทน...');
-    const localResult = await performLocalOCR(imageDataUrl, onProgress, previousReading);
-    localResult.message = `(OCR ในเครื่อง) ${localResult.message || ''}`;
-    return localResult;
+    return fallbackToLocal('(OCR ในเครื่อง)');
   }
 }
