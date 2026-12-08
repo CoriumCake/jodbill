@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jodbill",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // The Vite build is served as static assets. Unknown paths fall back to
+  // index.html (single-page app); only /api/* runs the Worker.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Gemini OCR: at most 5 requests per user per minute, across all locations.
+  "ratelimits": [
+    { "name": "OCR_LIMITER", "namespace_id": "417401", "simple": { "limit": 5, "period": 60 } }
+  ],
+
+  // Public values (the anon key ships in the browser bundle anyway).
+  // Secrets are set with: npx wrangler secret put GEMINI_API_KEY
+  "vars": {
+    "SUPABASE_URL": "https://uuonhglhoagbcbmfhtsy.supabase.co",
+    "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV1b25oZ2xob2FnYmNibWZodHN5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE2MTg2MzYsImV4cCI6MjEwNzE5NDYzNn0.ZQR3x4EDrcfUGpOUZREDGEZrJKGp2NMl_svlUeha15s",
+    "ALLOWED_ORIGINS": ""
+  }
+}

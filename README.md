@@ -43,32 +43,36 @@
 
 ## 🚀 วิธีการติดตั้งและรันใช้งาน (Getting Started)
 
+แอปโฮสต์บน **Cloudflare Workers**: ไฟล์หน้าเว็บจาก Vite เป็น static assets และ `/api/ocr` เป็น Worker (`worker/index.ts`) ส่วนฐานข้อมูลและการล็อกอินใช้ Supabase
+
 ```bash
 # ติดตั้ง dependencies
 npm install
 
-# รันเซิร์ฟเวอร์ Development (พอร์ต 5173)
+# รันเซิร์ฟเวอร์ Development (พอร์ต 5173) หน้าเว็บและ /api/ocr ทำงานใน workerd เหมือนตอน deploy
 npm run dev
 
-# บิลด์สำหรับ Production
-npm run build
+# บิลด์ แล้วรันผลลัพธ์ใน workerd
+npm run preview
+
+# Deploy ขึ้น Cloudflare (ครั้งแรกให้รัน npx wrangler login ก่อน)
+npm run deploy
 ```
 
 เปิดเว็บเบราว์เซอร์ไปที่: `http://localhost:5173/`
 
 ### 🔐 ตัวแปร Environment
 
-คัดลอก `.env.example` เป็น `.env` แล้วกรอกค่า
-
-| ตัวแปร | ใช้ที่ | คำอธิบาย |
+| ตัวแปร | ตั้งที่ | คำอธิบาย |
 | --- | --- | --- |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | หน้าเว็บ | ค่าสาธารณะของ Supabase (ถูกฝังในไฟล์ JS ของหน้าเว็บ) |
-| `GEMINI_API_KEY` | เซิร์ฟเวอร์ (`api/ocr.ts`) | คีย์ Google Gemini ตั้งเป็น Environment Variable บน Vercel เท่านั้น **ห้ามตั้งชื่อขึ้นต้นด้วย `VITE_`** เพราะตัวแปร `VITE_*` ทุกตัวจะถูกฝังลงในไฟล์ JS ที่ใครก็เปิดดูได้ |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | เซิร์ฟเวอร์ | ใช้ตรวจสอบ session ของผู้ใช้ก่อนเรียก Gemini (ถ้าไม่ตั้ง จะใช้ค่าจาก `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`) |
-| `ALLOWED_ORIGINS` | เซิร์ฟเวอร์ | (ไม่บังคับ) โดเมนอื่นที่อนุญาตให้เรียก `/api/ocr` คั่นด้วยจุลภาค เช่น `http://localhost:5173` โดเมนเดียวกับแอปได้รับอนุญาตเสมอ |
-| `OCR_RATE_LIMIT_PER_10_MIN` | เซิร์ฟเวอร์ | (ไม่บังคับ) จำนวนครั้งสูงสุดที่ผู้ใช้หนึ่งคนเรียก Gemini ได้ต่อ 10 นาที ค่าเริ่มต้น 20 |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | `.env` (หน้าเว็บ) | ค่าสาธารณะของ Supabase ถูกฝังในไฟล์ JS ของหน้าเว็บ ถ้าไม่ตั้งจะใช้ค่าของโปรเจกต์หลัก |
+| `GEMINI_API_KEY` | secret ของ Worker | คีย์ Google Gemini ตั้งด้วย `npx wrangler secret put GEMINI_API_KEY` (ตอนพัฒนาใส่ใน `.dev.vars`) **ห้ามตั้งชื่อขึ้นต้นด้วย `VITE_`** เพราะตัวแปร `VITE_*` ทุกตัวจะถูกฝังลงในไฟล์ JS ที่ใครก็เปิดดูได้ |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | `wrangler.jsonc` (`vars`) | ใช้ตรวจ session ของผู้ใช้ก่อนเรียก Gemini เป็นค่าสาธารณะ |
+| `ALLOWED_ORIGINS` | `wrangler.jsonc` (`vars`) | (ไม่บังคับ) โดเมนอื่นที่อนุญาตให้เรียก `/api/ocr` คั่นด้วยจุลภาค โดเมนเดียวกับแอปได้รับอนุญาตเสมอ |
 
-`/api/ocr` เป็น Vercel Serverless Function จึงไม่ทำงานบน `npm run dev` (Vite) ระหว่างพัฒนาแอปจะใช้ OCR ในเครื่องแทน หากต้องการทดสอบ Gemini ให้ใช้ `vercel dev`
+ผู้ใช้หนึ่งคนเรียก Gemini ได้สูงสุด 5 ครั้งต่อนาที (Rate Limiting binding `OCR_LIMITER` ใน `wrangler.jsonc`) ผู้ที่ไม่ได้ล็อกอินจะใช้ OCR ในเครื่อง (Tesseract.js)
+
+**หลังย้ายโดเมน:** เพิ่ม URL ใหม่ของแอปใน Supabase Dashboard > Authentication > URL Configuration (Site URL และ Redirect URLs) ไม่อย่างนั้นการล็อกอินด้วย Google จะเด้งกลับไปโดเมนเดิม
 
 ### 🗄️ ฐานข้อมูล Supabase
 
